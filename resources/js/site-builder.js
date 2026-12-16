@@ -2,6 +2,7 @@ import { WriteQueue, stableState } from './write-queue.js';
 import { copyStructuredText, readStructuredText, handlesDocumentHistory, newTypingGroup } from './clipboard.js';
 import { captureEditorFocus, focusAcceptedSection, focusEditorControl, resolveEditorRoot } from './focus.js';
 import { validMessage, previewMessage } from '#site-builder-core-protocol';
+import { canvasPlacement } from './canvas-placement.js';
 
 function focusFormControl(root, document, field, options = {}) {
   const binding = CSS.escape(field);
@@ -17,6 +18,7 @@ function focusFormControl(root, document, field, options = {}) {
 
 export default function siteBuilderEditor(config) {
   return {
+    ...canvasPlacement(config),
     panel: config.panel || 'sections', viewport: 'desktop', busy: false, saving: false, dirty: false, error: '', timer: null, confirmReload: false,
     pickerSearch: '', pickerCategory: '', pickerKind: 'component', pickerDismissed: false, pickerOpener: null, draggedNode: null, clipboardOpener: null, clipboardDismissed: false, clipboardMessage: '', clipboardCheckedText: '', showCapture: false, announcement: '', focusEpoch: 0, editorElement: null, typingGroup: newTypingGroup(), typingBoundary: false, historyState: { available: false, canUndo: false, canRedo: false, undoCount: 0, redoCount: 0 },
     init() {
@@ -39,6 +41,7 @@ export default function siteBuilderEditor(config) {
       this.$watch('$wire.formBaseline', () => this.changed(false));
       this.$watch('$wire.designData', () => this.changed());
       this.$watch('$wire.designBaseline', () => this.changed(false));
+      this.$watch('panel', panel => { if (panel !== 'components') this.cancelCanvasPlacement(false); });
       this.messageListener = event => {
         const frame = this.$refs.preview;
         if (!frame || !this.$wire.previewUrl) return;
@@ -67,7 +70,7 @@ export default function siteBuilderEditor(config) {
       window.addEventListener('beforeunload', this.unloadListener);
       window.addEventListener('pageshow', this.resumeListener);
       this.heartbeatTimer = setInterval(() => {
-        if (!this.$wire.readOnly && !this.queue.blocked && !this.busy) this.run('heartbeat');
+        if (!this.$wire.readOnly && !this.queue.blocked && !this.busy && this.canvasComponent?.mode !== 'drag') this.run('heartbeat');
       }, config.heartbeat * 1000);
     },
     changed(schedule = true) {
@@ -196,6 +199,7 @@ export default function siteBuilderEditor(config) {
       } catch { /* The server preview remains read-only if a host chooses another origin. */ }
     },
     async run(action, ...args) {
+      if (this.canvasComponent && !['prepareCanvasComponent', 'heartbeat'].includes(action)) this.cancelCanvasPlacement(false);
       clearTimeout(this.timer);
       const autosave = action === 'autosaveSelected' || action === 'saveSelected';
       if (this.saving && autosave) return;
@@ -214,7 +218,7 @@ export default function siteBuilderEditor(config) {
       const initiatingControl = browserDocument?.activeElement;
       const editorRoot = resolveEditorRoot(this.editorElement || this.$root || this.$el, browserDocument);
       const nextTick = this.$nextTick || (callback => queueMicrotask(callback));
-      const restoreFocus = editorRoot ? captureEditorFocus(editorRoot, browserDocument) : null;
+      const restoreFocus = editorRoot && action !== 'prepareCanvasComponent' ? captureEditorFocus(editorRoot, browserDocument) : null;
       this.busy = true;
       this.saving = autosave;
       this.error = '';
@@ -270,9 +274,11 @@ export default function siteBuilderEditor(config) {
         this.busy = false;
         this.saving = false;
         this.changed(false);
+        if (this.canvasComponent && (this.$wire.readOnly || this.queue.blocked)) this.cancelCanvasPlacement(false);
         if (acceptedFocus || restoreFocus) nextTick(acceptedFocus || restoreFocus);
         if (response?.ok && this.dirty && !this.$wire.readOnly && !this.queue.blocked) { const group = this.typingGroup; this.timer = setTimeout(() => this.run('autosaveSelected', group), 650); }
       }
+      return response;
     },
     highlight() {
       const frame = this.$refs.preview;
@@ -291,6 +297,7 @@ export default function siteBuilderEditor(config) {
       const link = document.createElement('a'); link.href = url; link.download = `page-${config.pageId}-unsaved.json`; link.click(); URL.revokeObjectURL(url);
     },
     destroy() {
+      this.cancelCanvasPlacement(false);
       this.stopInterceptor?.();
       clearTimeout(this.timer); clearInterval(this.heartbeatTimer);
       window.removeEventListener('message', this.messageListener);

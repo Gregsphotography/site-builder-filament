@@ -5,6 +5,9 @@
     x-load-src="{{ \Filament\Support\Facades\FilamentAsset::getAlpineComponentSrc('siteBuilderEditor', package: 'gregsphotography/site-builder-filament') }}&amp;content={{ $editorAssetVersion }}"
     x-data="siteBuilderEditor(@js(['pageId' => $this->pageId, 'session' => $this->tabId, 'panel' => $this->initialPanel, 'field' => $this->initialField, 'releaseUrl' => $releaseUrl, 'csrf' => csrf_token(), 'heartbeat' => max(5, (int) config('site-builder.locks.heartbeat_seconds', 30))]))"
     @focusout="typingBoundary = true"
+    @keydown.escape.window="if (canvasComponent) { $event.preventDefault(); cancelCanvasPlacement() }"
+    @dragend.window="endCanvasDrag()"
+    @resize.window="refreshCanvasTargets()"
     wire:key="editor-{{ $this->pageId }}-{{ $this->tabId }}"
 >
     <p class="sb-screen-reader" role="status" aria-live="polite" x-text="announcement"></p>
@@ -40,6 +43,7 @@
         <aside class="sb-sidebar" aria-label="Page editing controls">
             <nav class="sb-tabs" aria-label="Editor panels">
                 <button type="button" @click="panel = 'sections'" :aria-pressed="panel === 'sections'">Sections</button>
+                <button type="button" @click="panel = 'components'" :aria-pressed="panel === 'components'">Components</button>
                 <button type="button" @click="panel = 'accessibility'" :aria-pressed="panel === 'accessibility'">Accessibility</button>
                 <button type="button" @click="panel = 'design'" :aria-pressed="panel === 'design'">Design</button>
                 <button type="button" @click="panel = 'settings'" :aria-pressed="panel === 'settings'">Page settings</button>
@@ -47,6 +51,7 @@
                 @if ($clientReviewsAvailable)<button type="button" @click="panel = 'reviews'" :aria-pressed="panel === 'reviews'">Client review</button>@endif
                 <button type="button" @click="panel = 'history'" :aria-pressed="panel === 'history'">History</button>
             </nav>
+            @include('site-builder-filament::pages.components')
             <div class="sb-panel" x-show="panel === 'sections'">
                 <h2>Page sections</h2>
                 <p class="sb-help" x-show="!historyState.available" x-cloak>{{ $this->draftHistoryUnavailableMessage ?: 'Document undo is unavailable until its optional history store is installed.' }}</p>
@@ -57,6 +62,7 @@
                     @if($sectionTree)@include('site-builder-filament::pages.tree', ['nodes' => $sectionTree])@else<li class="sb-empty">Add your first section below.</li>@endif
                 </ol>
                 <div class="sb-add">
+                    <button type="button" @click="panel = 'components'" :disabled="busy || $wire.readOnly || queue.blocked">Drag a new component onto the page</button>
                     <button type="button" class="sb-primary" data-empty-add @click="openPicker('end')" :disabled="busy || $wire.readOnly || queue.blocked">Add section or template</button>
                     @if($clipboardAvailable)
                         <button type="button" @click="openClipboard('copy')" :disabled="busy || $wire.readOnly || queue.blocked || !$wire.selectedId">Copy selected section</button>
@@ -150,14 +156,29 @@
         </aside>
         <section class="sb-preview" aria-label="Draft preview">
             <div class="sb-preview-toolbar"><h2>Draft preview</h2><div aria-label="Preview size">
-                <button type="button" @click="viewport = 'desktop'" :aria-pressed="viewport === 'desktop'">Desktop</button>
-                <button type="button" @click="viewport = 'tablet'" :aria-pressed="viewport === 'tablet'">Tablet</button>
-                <button type="button" @click="viewport = 'mobile'" :aria-pressed="viewport === 'mobile'">Mobile</button>
+                <button type="button" @click="viewport = 'desktop'; $nextTick(() => refreshCanvasTargets())" :aria-pressed="viewport === 'desktop'">Desktop</button>
+                <button type="button" @click="viewport = 'tablet'; $nextTick(() => refreshCanvasTargets())" :aria-pressed="viewport === 'tablet'">Tablet</button>
+                <button type="button" @click="viewport = 'mobile'; $nextTick(() => refreshCanvasTargets())" :aria-pressed="viewport === 'mobile'">Mobile</button>
             </div></div>
+            <div class="sb-preview-surface" x-ref="previewSurface" @scroll.capture="refreshCanvasTargets()">
             <div class="sb-preview-canvas">
                 @if ($this->previewUrl)
-                    <iframe x-ref="preview" :src="$wire.previewUrl" @load="highlight()" title="Private draft preview" :style="{ width: viewport === 'desktop' ? '100%' : (viewport === 'tablet' ? '{{ (int) config('site-builder.preview.widths.tablet', 820) }}px' : '{{ (int) config('site-builder.preview.widths.mobile', 390) }}px') }" referrerpolicy="no-referrer" wire:ignore></iframe>
+                    <iframe x-ref="preview" :src="$wire.previewUrl" @load="highlight(); watchCanvasGeometry(); refreshCanvasTargets()" title="Private draft preview" :style="{ width: viewport === 'desktop' ? '100%' : (viewport === 'tablet' ? '{{ (int) config('site-builder.preview.widths.tablet', 820) }}px' : '{{ (int) config('site-builder.preview.widths.mobile', 390) }}px') }" referrerpolicy="no-referrer" wire:ignore></iframe>
                 @else<p class="sb-empty">A preview is unavailable for this page or your permissions.</p>@endif
+            </div>
+            <div class="sb-canvas-placement" x-show="canvasComponent" x-cloak role="group" aria-label="Component placement positions"
+                @dragover="dragOverCanvas($event)" @drop="dropCanvas($event)" @dragleave="leaveCanvas()"
+                @wheel="scrollPlacementPreview($event)" @touchstart.passive="startPlacementTouch($event)" @touchmove="movePlacementTouch($event)"
+                @keydown.down.prevent="scrollPlacementBy(0, 120)" @keydown.up.prevent="scrollPlacementBy(0, -120)">
+                <p class="sb-canvas-hint" role="status" x-text="canvasMessage"></p>
+                <template x-for="target in canvasTargets" :key="target.key">
+                    <button type="button" class="sb-canvas-target" :class="{ 'sb-canvas-target-active': canvasHoverKey === target.key, 'sb-canvas-target-vertical': target.vertical }"
+                        :style="canvasTargetStyle(target)" :aria-label="'Add ' + (canvasComponent?.label || 'component') + ': ' + target.label"
+                        @click.stop="insertCanvasComponent(target)" @focus="canvasHoverKey = target.key" @mouseenter="canvasHoverKey = target.key">
+                        <span x-text="'+ ' + target.label"></span>
+                    </button>
+                </template>
+            </div>
             </div>
         </section>
     </div>

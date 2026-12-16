@@ -10,12 +10,15 @@ use Filament\Support\Components\Attributes\Unexposed;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
+use SiteBuilder\Core\Appearance\AppearanceCatalog;
+use SiteBuilder\Core\Appearance\AppearanceRuntime;
 use SiteBuilder\Core\Design\DesignCatalog;
 use SiteBuilder\Core\Design\DesignCommands;
 use SiteBuilder\Core\Design\DesignData;
 use SiteBuilder\Core\Design\DesignResolver;
 use SiteBuilder\Core\Design\DesignTarget;
 use SiteBuilder\Core\Design\ThemeIdentity;
+use SiteBuilder\Core\Models\Page;
 use SiteBuilder\Core\Persistence\MutationResult;
 use SiteBuilder\Core\Rendering\RenderContext;
 use SiteBuilder\Filament\Composition\PickerCatalog;
@@ -351,11 +354,27 @@ trait DesignsDraft
         }
     }
 
-    private function designViewData(): array
+    private function inheritedThemeLabel(Page $page): ?string
+    {
+        try {
+            $appearance = app(AppearanceRuntime::class)->forPage($page);
+            if ($appearance === null) {
+                return null;
+            }
+
+            return app(AppearanceCatalog::class)->get($appearance['style'])->presets()[$appearance['preset']];
+        } catch (ValidationException|\InvalidArgumentException) {
+            // Keep the editor accessible without offering a theme that cannot take effect.
+            return 'Unavailable site appearance';
+        }
+    }
+
+    private function designViewData(Page $page): array
     {
         $description = $this->designDescription();
+        $inheritedTheme = $this->inheritedThemeLabel($page);
         $themes = $this->designThemes();
-        $pageDescription = $this->documentJson === '' ? [] : app(DesignResolver::class)->describe($this->document(), DesignTarget::document(), $this->designRenderContext());
+        $pageDescription = $inheritedTheme !== null || $this->documentJson === '' ? [] : app(DesignResolver::class)->describe($this->document(), DesignTarget::document(), $this->designRenderContext());
         $controls = [];
         foreach ($description['controls'] as $key => $control) {
             $controls[] = ['key' => $key, 'label' => $control->label, 'responsive' => $control->responsive, 'explicit' => array_key_exists($key, $description['explicit'])];
@@ -375,7 +394,7 @@ trait DesignsDraft
             }
         }
 
-        return ['designDescription' => $description, 'designControls' => $controls, 'designThemes' => $themes,
+        return ['designDescription' => $description, 'designControls' => $controls, 'designThemes' => $themes, 'inheritedTheme' => $inheritedTheme,
             'designCanChooseTheme' => ($pageDescription['available'] ?? false) && array_any($themes, fn (array $theme): bool => $theme['available']),
             'designThemeChanges' => $changes, 'designBreakpoints' => $description['breakpoints'] ?? ['base' => 'All sizes'],
             'designTargetLabel' => ($description['breakpoints'] ?? ['base' => 'All sizes'])[$this->designBreakpoint] ?? $this->designBreakpoint,

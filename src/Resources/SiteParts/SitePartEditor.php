@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
+use SiteBuilder\Core\Appearance\AppearanceManager;
 use SiteBuilder\Core\Components\ComponentRegistry;
 use SiteBuilder\Core\Composition\CompositionData;
 use SiteBuilder\Core\Composition\OverlaySettings;
@@ -58,6 +59,7 @@ use SiteBuilder\Filament\Forms\ComponentFormRegistry;
 use SiteBuilder\Filament\Forms\EditorContext;
 use SiteBuilder\Filament\Forms\NodeFormState;
 use SiteBuilder\Filament\Forms\TreePresentation;
+use SiteBuilder\Filament\Pages\Appearance;
 use SiteBuilder\Filament\Resources\Pages\Concerns\CopiesSnapshots;
 use SiteBuilder\Filament\Resources\Pages\Concerns\OpensEditorFindings;
 use SiteBuilder\Filament\Resources\Pages\Concerns\SelectsGalleryMedia;
@@ -737,7 +739,7 @@ final class SitePartEditor extends ResourcePage
         if ($this->selectedId === null && $this->kind !== 'design') {
             $this->selectedId = $this->document()->nodes[0]->id ?? null;
         }
-        $this->cacheSchema('sectionForm', $this->sectionForm(Schema::make($this)));
+        $this->cacheSchema('sectionForm');
         $node = $this->selectedNode();
         $definition = $node === null ? null : app(ComponentRegistry::class)->resolve($node->type);
         $this->sectionForm->fill($node !== null && $definition !== null ? app(NodeFormState::class)->project($node, $definition, $this->locale) : []);
@@ -936,6 +938,13 @@ final class SitePartEditor extends ResourcePage
     protected function getViewData(): array
     {
         $part = $this->part();
+        $appearanceUrl = null;
+        if (Appearance::canAccess() && app(AppearanceManager::class)->available()) {
+            $appearance = app(AppearanceManager::class)->draft($this->actor());
+            if (in_array($part->id, [$appearance['data']['header_id'], $appearance['data']['footer_id']], true)) {
+                $appearanceUrl = Appearance::getUrl();
+            }
+        }
         $description = $this->designDescription();
         $slot = $this->treeSlot($this->pickerPosition['parentId']);
         $choices = [];
@@ -947,7 +956,7 @@ final class SitePartEditor extends ResourcePage
             }
         }
 
-        return [...app(TreePresentation::class)->describe($this->document(), $this->context(), $this->selectedId, $this->treeMoveParentId), 'componentChoices' => $choices, 'locales' => config('site-builder.locales'), 'hasForm' => $this->selectedNode() !== null && $this->editableAncestors() && app(ComponentFormRegistry::class)->resolve($this->selectedNode()->type) !== null,
+        return [...app(TreePresentation::class)->describe($this->document(), $this->context(), $this->selectedId, $this->treeMoveParentId), 'appearanceUrl' => $appearanceUrl, 'componentChoices' => $choices, 'locales' => config('site-builder.locales'), 'hasForm' => $this->selectedNode() !== null && $this->editableAncestors() && app(ComponentFormRegistry::class)->resolve($this->selectedNode()->type) !== null,
             'designDescription' => $description, 'resourceThemeChanges' => $this->resourceThemeChanges(), 'designThemes' => app(DesignCatalog::class)->themes($this->context()), 'revisions' => app(SitePartHistory::class)->revisions($this->actor(), $this->partId, 20, $this->revisionBefore),
             'canPublish' => Gate::forUser($this->actor())->allows('publish', $part), 'canRestore' => Gate::forUser($this->actor())->allows('restore', $part), 'canWithdraw' => Gate::forUser($this->actor())->allows('withdraw', $part), 'canDelete' => Gate::forUser($this->actor())->allows('delete', $part),
             'releaseUrl' => Filament::getCurrentPanel()->route('site-builder.part-release', ['part' => $this->partId]), 'indexUrl' => SitePartResource::getUrl('index'), 'editorAssetVersion' => substr(hash_file('sha256', __DIR__.'/../../../resources/dist/site-part-editor.js'), 0, 16)];

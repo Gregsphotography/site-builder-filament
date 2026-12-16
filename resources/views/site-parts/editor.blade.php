@@ -1,5 +1,6 @@
 <div class="sb-editor" data-editor-identity="{{ $this->partId }}-{{ $this->tabId }}" x-load x-load-src="{{ \Filament\Support\Facades\FilamentAsset::getAlpineComponentSrc('sitePartEditor', package: 'gregsphotography/site-builder-filament') }}&amp;content={{ $editorAssetVersion }}" x-data="sitePartEditor(@js(['partId' => $this->partId, 'kind' => $this->kind, 'field' => $this->initialField, 'releaseUrl' => $releaseUrl, 'csrf' => csrf_token(), 'heartbeat' => max(5, (int)config('site-builder.locks.heartbeat_seconds',30))]))" @focusout="typingBoundary = true" wire:key="site-part-{{ $this->partId }}-{{ $this->tabId }}">
     <p class="sb-screen-reader" role="status" aria-live="polite" x-text="announcement"></p>
+    @if($appearanceUrl)<div class="sb-status">This is part of your site appearance. Save your changes here, then <a href="{{ $appearanceUrl }}">return to Appearance</a> to preview and publish them across the site.</div>@endif
     <header class="sb-topbar" :inert="$wire.pickerOpen && !pickerDismissed">
         <a class="sb-back" href="{{ $indexUrl }}">← Site parts</a>
         <div class="sb-heading"><h1>{{ $this->partName }}</h1><span>{{ ucfirst($this->kind) }} · separate resource draft</span></div>

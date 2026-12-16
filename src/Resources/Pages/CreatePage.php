@@ -29,7 +29,9 @@ final class CreatePage extends Page
     public function mount(): void
     {
         Gate::forUser(Filament::auth()->user() ?? abort(403))->authorize('create', ContentPage::class);
-        $this->form->fill();
+        $template = request()->query('template');
+        $options = app(OptionalComponents::class)->templateOptions(app(LocaleCatalog::class)->default());
+        $this->form->fill(is_string($template) && array_key_exists($template, $options) ? ['template' => $template] : []);
     }
 
     #[Unexposed]

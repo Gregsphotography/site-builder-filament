@@ -27,6 +27,7 @@ final class SiteBuilderFilamentServiceProvider extends ServiceProvider
         $this->loadViewsFrom(__DIR__.'/../resources/views', 'site-builder-filament');
         FilamentAsset::register([
             CompiledCss::make('site-builder', __DIR__.'/../resources/dist/site-builder.css'),
+            CompiledCss::make('site-builder-appearance', __DIR__.'/../resources/dist/appearance.css'),
             Js::make('site-builder', __DIR__.'/../resources/dist/site-builder.js')->module()->loadedOnRequest(),
             AlpineComponent::make('siteBuilderEditor', __DIR__.'/../resources/dist/site-builder.js'),
             AlpineComponent::make('sitePartEditor', __DIR__.'/../resources/dist/site-part-editor.js'),

@@ -111,7 +111,7 @@ final class AlbumResource extends Resource
     private static function photoLabel(MediaAsset $asset): string
     {
         return view('site-builder-filament::albums.photo-option', [
-            'name' => $asset->name, 'thumbnail' => app(MediaLibrary::class)->url($asset->path),
+            'name' => $asset->name, 'thumbnail' => app(MediaLibrary::class)->thumbnailUrl($asset),
         ])->render();
     }
 

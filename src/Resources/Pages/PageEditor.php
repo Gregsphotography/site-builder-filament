@@ -665,7 +665,7 @@ final class PageEditor extends ResourcePage
         $this->repeaterClones = [];
         $node = $this->selectedNode();
         $definition = $node === null ? null : app(ComponentRegistry::class)->resolve($node->type);
-        $this->cacheSchema('sectionForm', $this->sectionForm(Schema::make($this)));
+        $this->cacheSchema('sectionForm');
         $values = $node !== null && $definition !== null ? app(NodeFormState::class)->project($node, $definition, $this->locale) : [];
         $this->sectionForm->fill($values);
         $this->formBaseline = $this->formData;
@@ -832,7 +832,7 @@ final class PageEditor extends ResourcePage
         $selected = $this->selectedNode();
         $diagnostics = $this->documentJson === '' ? [] : app(DocumentValidator::class)->diagnostics($this->document());
 
-        return [...$this->publishingViewData($page), ...$this->sitePartsViewData(), ...$this->clipboardViewData(), ...$this->compositionViewData(), ...$this->designViewData(), ...$this->treeViewData(), 'componentForms' => $forms->all(), 'locales' => config('site-builder.locales'),
+        return [...$this->publishingViewData($page), ...$this->sitePartsViewData(), ...$this->clipboardViewData(), ...$this->compositionViewData(), ...$this->designViewData($page), ...$this->treeViewData(), 'componentForms' => $forms->all(), 'locales' => config('site-builder.locales'),
             'editorAssetVersion' => substr(hash_file('sha256', __DIR__.'/../../../resources/dist/site-builder.js'), 0, 16),
             'hasForm' => $this->selectedFormEditable(),
             'diagnostics' => $diagnostics, 'canPublish' => Gate::forUser($this->actor())->allows('publish', $page),

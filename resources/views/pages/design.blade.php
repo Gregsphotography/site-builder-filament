@@ -1,5 +1,12 @@
 <div class="sb-panel sb-design-panel" x-show="panel === 'design'" x-cloak>
     <h2 data-design-heading tabindex="-1">Page and section design</h2>
+    @if($inheritedTheme !== null)
+        <section class="sb-design-theme" aria-labelledby="sb-inherited-theme-heading">
+            <h3 id="sb-inherited-theme-heading">Site theme · {{ $inheritedTheme }}</h3>
+            <p class="sb-help">This page follows the site appearance. To choose a different theme, a site publisher must select <strong>Keep separate</strong> for this page in Appearance and publish the change.</p>
+            <button type="button" x-show="pendingThemeChoice()" @click="run('discardDesignThemeChoice')" :disabled="busy || queue.blocked">Discard pending theme choice</button>
+        </section>
+    @endif
     <p class="sb-help">Design is shared across languages and stays in the draft until published. Preview size is a viewing aid; it never creates a saved responsive override.</p>
     <div class="sb-design-targets">
         <div><label for="sb-design-scope">Apply design to</label>
@@ -39,6 +46,7 @@
     @foreach($designDescription['diagnostics'] as $diagnostic)
         <p class="sb-design-diagnostic">{{ is_string($diagnostic) ? $diagnostic : data_get($diagnostic, 'message', 'A design compatibility issue requires review.') }}</p>
     @endforeach
+    @if($inheritedTheme === null)
     <section class="sb-design-theme" aria-labelledby="sb-design-theme-heading">
         <h3 id="sb-design-theme-heading">Content canvas theme</h3>
         <p class="sb-help">Changes affect this page’s content canvas after publication. The host layout, navigation and site header/footer stay under their own settings.</p>
@@ -72,4 +80,5 @@
             </div>
         @endif
     </section>
+    @endif
 </div>

@@ -31,6 +31,58 @@ class TreeUiTest extends EditorUiTestCase
         }
     }
 
+    public function test_canvas_component_positions_flush_pending_fields_and_insert_at_the_exact_nested_anchor_with_undo(): void
+    {
+        $this->installOptional('history-migrations');
+        $page = $this->page(document: new Document([
+            new Node('container', 'standard.container', children: [new Node('child', 'standard.text', translations: new JsonObject(['en' => (object) ['heading' => 'Original'], 'de' => (object) ['heading' => 'Deutsch bleibt']]))]),
+            new Node('sibling', 'standard.text'),
+        ]));
+        $editor = Livewire::test(PageEditor::class, ['record' => $page->id])
+            ->assertSee('Drag a new component onto the page')->assertSee('data-component-type="standard.text"', false)
+            ->call('selectNode', 'child')->set('formData.heading', 'Pending accepted')
+            ->call('prepareCanvasComponent', 'standard.image', 701)
+            ->assertReturned(function (array $ack): bool {
+                $slots = $ack['canvasPlacement']['slots'];
+
+                return $ack['ok'] && $ack['requestId'] === 701 && $ack['version'] === 1
+                    && $ack['canvasPlacement']['type'] === 'standard.image'
+                    && array_column($slots, 'parentId') === [null, 'container']
+                    && $slots[1]['label'] === '1. Container'
+                    && $slots[1]['children'][0]['label'] === '1.1. Text'
+                    && array_column($slots[1]['children'], 'id') === ['child'];
+            });
+        $this->assertCount(2, $page->fresh()->draft_content->nodes);
+        $editor->call('addTreeSection', 'standard.image', 'container', 'before', 'child', 702)
+            ->assertReturned(fn (array $ack): bool => $ack['ok'] && $ack['requestId'] === 702 && $ack['focusNodeId'] !== 'child');
+        $document = $page->fresh()->draft_content;
+        $this->assertSame('standard.image', $document->nodes[0]->children[0]->type);
+        $this->assertSame($document->nodes[0]->children[0]->id, $editor->get('selectedId'));
+        $this->assertSame('Pending accepted', $document->nodes[0]->children[1]->translations->get('en')->heading);
+        $this->assertSame('Deutsch bleibt', $document->nodes[0]->children[1]->translations->get('de')->heading);
+        $this->assertNull($page->fresh()->published_content);
+        $editor->call('undoDraft')->assertSet('state', 'saved');
+        $this->assertCount(1, $page->fresh()->draft_content->nodes[0]->children);
+        $this->assertSame('Pending accepted', $page->fresh()->draft_content->nodes[0]->children[0]->translations->get('en')->heading);
+    }
+
+    public function test_canvas_positions_exclude_invalid_parents_and_full_containers_and_recheck_authorization(): void
+    {
+        $page = $this->page();
+        $editor = Livewire::test(PageEditor::class, ['record' => $page->id])->call('addTreeSection', 'standard.columns');
+        $columns = $page->fresh()->draft_content->nodes[1];
+        $editor->call('prepareCanvasComponent', 'standard.column', 711)
+            ->assertReturned(fn (array $ack): bool => $ack['ok'] && array_column($ack['canvasPlacement']['slots'], 'parentId') === [$columns->id]);
+        $editor->call('addTreeSection', 'standard.column', $columns->id)->call('addTreeSection', 'standard.column', $columns->id);
+        $version = $page->fresh()->write_version;
+        $editor->call('prepareCanvasComponent', 'standard.column')->assertSet('state', 'invalid')->assertSee('no compatible position');
+        $editor->call('prepareCanvasComponent', 'uninstalled.component')->assertSet('state', 'invalid');
+        $this->assertSame($version, $page->fresh()->write_version);
+        $this->permissions['update'] = false;
+        $editor->call('prepareCanvasComponent', 'standard.text')->assertForbidden();
+        $this->assertSame($version, $page->fresh()->write_version);
+    }
+
     public function test_nested_native_fields_insert_preview_and_moves_preserve_identity_locales_and_ancestor_design(): void
     {
         $this->installOptional('history-migrations');

@@ -21,6 +21,7 @@ use SiteBuilder\Core\Tests\TestCase;
 use SiteBuilder\Filament\Contracts\ComponentForm;
 use SiteBuilder\Filament\Forms\ComponentFormRegistry;
 use SiteBuilder\Filament\Forms\EditorContext;
+use SiteBuilder\Filament\Pages\Appearance;
 use SiteBuilder\Filament\Pages\ComponentLibrary;
 use SiteBuilder\Filament\Pages\PopupLibrary;
 use SiteBuilder\Filament\Pages\RedirectManager;
@@ -98,7 +99,7 @@ class IntegrationTest extends TestCase
         $plugin->register($panel);
         $plugin->register($panel);
         $this->assertSame([PageResource::class, SitePartResource::class], $panel->getResources());
-        $this->assertSame([ComponentLibrary::class, PopupLibrary::class, SeoOverview::class, RedirectManager::class], $panel->getPages());
+        $this->assertSame([ComponentLibrary::class, Appearance::class, PopupLibrary::class, SeoOverview::class, RedirectManager::class], $panel->getPages());
         $this->assertFalse(PageResource::canCreate());
         $this->assertFalse(PageResource::canViewAny());
         $this->assertFalse(SitePartResource::canViewAny());
@@ -108,8 +109,10 @@ class IntegrationTest extends TestCase
     public function test_compiled_package_assets_are_registered_from_distributed_files(): void
     {
         $this->assertStringContainsString('gregsphotography/site-builder-filament/site-builder.css', FilamentAsset::getStyleHref('site-builder', package: 'gregsphotography/site-builder-filament'));
+        $this->assertStringContainsString('gregsphotography/site-builder-filament/site-builder-appearance.css', FilamentAsset::getStyleHref('site-builder-appearance', package: 'gregsphotography/site-builder-filament'));
         $this->assertStringContainsString('gregsphotography/site-builder-filament/site-builder.js', FilamentAsset::getScriptSrc('site-builder', package: 'gregsphotography/site-builder-filament'));
         $this->assertFileExists(__DIR__.'/../resources/dist/site-builder.css');
+        $this->assertFileExists(__DIR__.'/../resources/dist/appearance.css');
         $this->assertFileExists(__DIR__.'/../resources/dist/site-builder.js');
         $this->assertFileExists(__DIR__.'/../resources/dist/site-part-editor.js');
     }

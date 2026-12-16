@@ -8,7 +8,7 @@
         "test": "node --test tests/*.test.mjs"
     },
     "devDependencies": {
-        "esbuild": "^0.25.0"
+        "esbuild": "^0.28.2"
     },
     "imports": {
         "#site-builder-core-protocol": "./vendor/gregsphotography/site-builder-core/resources/js/protocol.js"

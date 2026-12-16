@@ -83,9 +83,9 @@ final class FilamentSetupContributor implements SetupContributor
         $plugin = $valid && $panel['plugin'] && (! $answers->get('features.media') || $answers->get('storage.mode') !== 'local-public' || $panel['media']);
         $assets = $this->plan($answers, $discovery)->files;
         $current = array_all($assets, fn ($file) => $this->fs->hash($file->path) === hash('sha256', $file->contents));
-        $compatible = version_compare(ltrim($discovery->facts['version'] ?? '', 'v'), '5.11.0', '>=') && version_compare(ltrim($discovery->facts['version'] ?? '', 'v'), '6.0.0', '<') && version_compare(ltrim($discovery->facts['livewire'] ?? '', 'v'), '4.4.8', '>=') && version_compare(ltrim($discovery->facts['livewire'] ?? '', 'v'), '5.0.0', '<');
+        $compatible = version_compare(ltrim($discovery->facts['version'] ?? '', 'v'), '5.12.1', '>=') && version_compare(ltrim($discovery->facts['version'] ?? '', 'v'), '6.0.0', '<') && version_compare(ltrim($discovery->facts['livewire'] ?? '', 'v'), '4.4.9', '>=') && version_compare(ltrim($discovery->facts['livewire'] ?? '', 'v'), '5.0.0', '<');
 
-        return [new DoctorCheck('packages.filament', $compatible ? 'pass' : 'unavailable', 'editor-range', 'Selected editor supports Filament ^5.11 and Livewire ^4.4.8.'),
+        return [new DoctorCheck('packages.filament', $compatible ? 'pass' : 'unavailable', 'editor-range', 'Selected editor supports Filament ^5.12.1 and Livewire ^4.4.9.'),
             new DoctorCheck('panel.plugin', ! $valid ? 'unavailable' : ($plugin ? 'pass' : 'action'), ! $valid ? 'panel-or-guard-unavailable' : 'panel-plugin-state', 'An existing panel and its configured guard must match the explicit selection.', ! $valid ? 'Install/configure a panel first using the host Filament instructions; setup does not run filament:install or create accounts.' : ($plugin ? null : 'Manually add SiteBuilderPlugin::make() to the selected panel; opt into mediaLibrary() only when local media was selected.')),
             new DoctorCheck('assets.filament', $current ? 'pass' : 'action', 'editor-assets', 'Installed local editor/runtime assets must match published hashes.', $current ? null : 'Apply the reviewed editor assets; existing host assets remain protected.')];
     }

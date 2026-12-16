@@ -10,6 +10,7 @@ use SiteBuilder\Core\Content\Document;
 use SiteBuilder\Core\Content\Node;
 use SiteBuilder\Core\Editing\TreeCommands;
 use SiteBuilder\Core\Editing\TreeMutationResult;
+use SiteBuilder\Core\Editing\TreeOperations;
 use SiteBuilder\Core\Editing\TreePosition;
 use SiteBuilder\Core\Editing\TreeResolver;
 use SiteBuilder\Core\Editing\TreeSlot;
@@ -21,6 +22,43 @@ use SiteBuilder\Filament\Forms\TreePresentation;
 trait TreesDraft
 {
     public ?string $treeMoveParentId = null;
+
+    public function prepareCanvasComponent(string $type, int $requestId = 0): array
+    {
+        return $this->perform($requestId, function () use ($type): void {
+            $this->editable();
+            $forms = app(ComponentFormRegistry::class);
+            if ($forms->resolve($type) === null) {
+                throw ValidationException::withMessages(['component' => 'Choose an installed component from the Components panel.']);
+            }
+            $this->flushSection();
+            $this->withEditingGuard(function () use ($type, $forms): void {
+                $document = $this->document();
+                $context = new RenderContext($this->locale, 'preview', $this->pageId, $this->page()->layout);
+                $operations = app(TreeOperations::class);
+                $components = app(ComponentRegistry::class);
+                $locations = app(TreeResolver::class)->nodes($document);
+                $label = fn (Node $node): string => implode('.', array_map(fn (int $index): int => $index + 1, $locations[$node->id]->path)).'. '.($forms->resolve($node->type)?->label() ?? $node->type);
+                $candidates = [['parentId' => null, 'label' => 'Page', 'nodes' => $document->nodes]];
+                foreach ($locations as $location) {
+                    $definition = $components->resolve($location->node->type);
+                    if ($definition?->allowedChildren()->allows($type)) {
+                        $candidates[] = ['parentId' => $location->node->id, 'label' => $label($location->node), 'nodes' => $location->node->children];
+                    }
+                }
+                $slots = [];
+                foreach ($candidates as $candidate) {
+                    if ($operations->canInsertType($document, $type, $this->treeSlot($candidate['parentId']), $context)) {
+                        $slots[] = ['parentId' => $candidate['parentId'], 'label' => $candidate['label'], 'children' => array_map(fn (Node $node): array => ['id' => $node->id, 'label' => $label($node)], $candidate['nodes'])];
+                    }
+                }
+                if ($slots === []) {
+                    throw ValidationException::withMessages(['component' => 'This component has no compatible position on this page. Add a compatible container or choose another component.']);
+                }
+                $this->responseExtras = ['canvasPlacement' => ['type' => $type, 'slots' => $slots]];
+            });
+        });
+    }
 
     public function moveToParent(int $requestId = 0): array
     {

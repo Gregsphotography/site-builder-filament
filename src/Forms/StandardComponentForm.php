@@ -19,6 +19,7 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
+use SiteBuilder\Components\Examples\StandardExamples;
 use SiteBuilder\Core\Components\PropertyDefinition;
 use SiteBuilder\Core\Contracts\ComponentDefinition;
 use SiteBuilder\Core\Discovery\ContentSources;
@@ -146,6 +147,10 @@ final readonly class StandardComponentForm implements ComponentForm
                     $field->live();
                 }
             }
+            if ($property->kind === 'media' && in_array($name, ['image', 'portrait', 'logo'], true)
+                && isset($properties['width'], $properties['height']) && method_exists(StandardExamples::class, 'imageDefaults')) {
+                $field->live()->afterStateUpdated($this->resetExampleImage(...));
+            }
             if ($name === 'source') {
                 $field->required();
             }
@@ -168,6 +173,29 @@ final readonly class StandardComponentForm implements ComponentForm
         }
 
         return $fields;
+    }
+
+    private function resetExampleImage(?string $old, ?string $state, Get $get, Set $set): void
+    {
+        if ($old === null || $old === $state) {
+            return;
+        }
+        $defaults = StandardExamples::imageDefaults($this->type(), $old);
+        if ($defaults === null) {
+            return;
+        }
+        if ((string) $get('width') === (string) $defaults['width'] && (string) $get('height') === (string) $defaults['height']) {
+            $set('width', null);
+            $set('height', null);
+        }
+        if (isset($defaults['sources'])) {
+            $sources = $get('sources') ?? [];
+            // Keep repeater keys and any custom properties on authored source rows.
+            $authored = array_filter($sources, fn (array $row): bool => ! in_array((object) $row, $defaults['sources']));
+            if ($authored !== $sources) {
+                $set('sources', $authored);
+            }
+        }
     }
 
     /** Native numeric fields may dehydrate whole values as floats; new numeric edits use exact safe integers. */

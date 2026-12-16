@@ -8,10 +8,12 @@ use Filament\Contracts\Plugin;
 use Filament\Panel;
 use Illuminate\Support\Facades\Route;
 use SiteBuilder\Components\Albums\Album;
+use SiteBuilder\Filament\Http\AppearancePreview;
 use SiteBuilder\Filament\Http\PickerPreview;
 use SiteBuilder\Filament\Http\ReleaseLease;
 use SiteBuilder\Filament\Http\ReleaseSitePartLease;
 use SiteBuilder\Filament\Http\SitePartPreview;
+use SiteBuilder\Filament\Pages\Appearance;
 use SiteBuilder\Filament\Pages\ComponentLibrary;
 use SiteBuilder\Filament\Pages\MediaLibrary;
 use SiteBuilder\Filament\Resources\Albums\AlbumResource;
@@ -55,13 +57,14 @@ final class SiteBuilderPlugin implements Plugin
     public function register(Panel $panel): void
     {
         $panel->resources([PageResource::class, SitePartResource::class, ...($this->withMediaLibrary && class_exists(Album::class) ? [AlbumResource::class] : [])])
-            ->pages([ComponentLibrary::class, Pages\PopupLibrary::class, ...($this->withMediaLibrary ? [MediaLibrary::class] : []), ...($this->withForms ? [Pages\FormProfiles::class, Pages\FormInbox::class] : []), ...$this->additionalPages]);
+            ->pages([ComponentLibrary::class, Appearance::class, Pages\PopupLibrary::class, ...($this->withMediaLibrary ? [MediaLibrary::class] : []), ...($this->withForms ? [Pages\FormProfiles::class, Pages\FormInbox::class] : []), ...$this->additionalPages]);
         $panel->pages([Pages\SeoOverview::class, Pages\RedirectManager::class]);
         $panel->authenticatedRoutes(function (): void {
             Route::get('/site-builder/site-parts/{part}/preview', SitePartPreview::class)->middleware('signed')->name('site-builder.part-preview');
             Route::post('/site-builder/site-parts/{part}/release', ReleaseSitePartLease::class)->name('site-builder.part-release');
             Route::post('/site-builder/leases/{page}/release', ReleaseLease::class)->name('site-builder.release');
             Route::get('/site-builder/picker/{page}', PickerPreview::class)->middleware('signed')->name('site-builder.picker-preview');
+            Route::get('/site-builder/appearance/preview', AppearancePreview::class)->middleware('signed')->name('site-builder.appearance-preview');
         });
     }
 

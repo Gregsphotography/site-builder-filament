@@ -29,6 +29,7 @@ use SiteBuilder\Filament\Contracts\ComponentForm;
 use SiteBuilder\Filament\Contracts\MediaPicker;
 use SiteBuilder\Filament\Forms\ComponentFormRegistry;
 use SiteBuilder\Filament\Forms\EditorContext;
+use SiteBuilder\Filament\Pages\Appearance;
 use SiteBuilder\Filament\Pages\ComponentLibrary;
 use SiteBuilder\Filament\Pages\MediaLibrary;
 use SiteBuilder\Filament\Pages\PopupLibrary;
@@ -166,7 +167,7 @@ class StandardFormsTest extends TestCase
         $this->assertTrue(ComponentLibrary::canAccess());
         $this->assertFalse(MediaLibrary::canAccess());
         SiteBuilderPlugin::make()->mediaLibrary()->register($panel);
-        $this->assertSame([ComponentLibrary::class, PopupLibrary::class, MediaLibrary::class, SeoOverview::class, RedirectManager::class], $panel->getPages());
+        $this->assertSame([ComponentLibrary::class, Appearance::class, PopupLibrary::class, MediaLibrary::class, SeoOverview::class, RedirectManager::class], $panel->getPages());
         $this->app->singleton('SiteBuilder\\Components\\Media\\MediaLibrary', fn () => new class
         {
             public function available(): bool
