@@ -171,7 +171,12 @@ class AppearanceWorkflowTest extends EditorUiTestCase
 
     public function test_editor_can_create_a_non_fictional_shared_header_starter(): void
     {
-        $screen = Livewire::test(Appearance::class)->call('createStarter', 'header')->assertHasNoErrors();
+        $screen = Livewire::test(Appearance::class);
+        $html = html_entity_decode($screen->html(), ENT_QUOTES | ENT_HTML5);
+        foreach (['header', 'footer'] as $slot) {
+            $this->assertStringContainsString("wire:click=\"createStarter('$slot')\"", $html);
+        }
+        $screen->call('createStarter', 'header')->assertHasNoErrors();
         $part = SitePart::query()->sole();
         $this->assertSame('header', $part->kind);
         $this->assertSame('standard.brand', $part->draft_payload->document->nodes[0]->children[0]->type);

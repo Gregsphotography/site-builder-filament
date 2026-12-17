@@ -29,7 +29,11 @@
                     <div class="sb-region-actions">
                         @foreach(['header' => 'Header', 'footer' => 'Footer'] as $slot => $label)
                             <div><strong>{{ $label }}</strong><p>{{ $this->editUrl($slot) ? 'An editable shared '.$slot.' is selected.' : 'Your existing '.$slot.' stays in place until you choose one.' }}</p>
-                                @if($this->editUrl($slot))<button type="button" wire:click="editRegion(@js($slot))">Edit {{ strtolower($label) }} →</button>@else<x-filament::button size="sm" color="gray" wire:click="createStarter(@js($slot))">Create {{ strtolower($label) }}</x-filament::button>@endif
+                                @if($this->editUrl($slot))
+                                    <button type="button" wire:click="editRegion(@js($slot))">Edit {{ strtolower($label) }} →</button>
+                                @else
+                                    <x-filament::button size="sm" color="gray" wire:click="createStarter('{{ $slot }}')">Create {{ strtolower($label) }}</x-filament::button>
+                                @endif
                             </div>
                         @endforeach
                     </div>
