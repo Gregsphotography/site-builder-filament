@@ -29,6 +29,18 @@ class SitePartsUiTest extends EditorUiTestCase
         $this->installOptional('site-parts-migrations');
     }
 
+    public function test_site_part_registers_its_server_owned_schemas_for_subsequent_requests(): void
+    {
+        Livewire::test(CreateSitePart::class)->set('data.name', 'Schema discovery')->set('data.kind', 'section')->call('create')->assertHasNoErrors();
+        $part = SitePart::query()->sole();
+        $editor = Livewire::test(SitePartEditor::class, ['record' => $part->id])->call('addTreeSection', 'standard.text');
+        foreach (['sectionForm', 'settingsForm', 'designForm'] as $schema) {
+            $this->assertContains($schema, $editor->get('discoveredSchemaNames'));
+        }
+        $editor->set('formData.heading', 'Registered section')->call('saveSelected')->assertSet('state', 'saved');
+        $this->assertSame('Registered section', $part->fresh()->draft_payload->document->nodes[0]->translations->get('en')->heading);
+    }
+
     public function test_native_empty_root_choice_renders_and_moves_nested_resource_content_after_flushing_input(): void
     {
         Livewire::test(CreateSitePart::class)->set('data.name', 'Native root destination')->set('data.kind', 'section')->call('create');

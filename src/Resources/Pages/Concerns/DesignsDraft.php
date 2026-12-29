@@ -221,7 +221,7 @@ trait DesignsDraft
             $this->designThemeConfirmed = false;
         }
         $description = $this->designDescription();
-        $this->cacheSchema('designForm', $this->designForm(Schema::make($this)));
+        $this->cacheSchema('designForm');
         $this->designForm->fill($description['available'] ? $description['explicit'] : []);
         $this->designBaseline = $this->designData;
         $oldBaseline = $this->designThemeBaseline;

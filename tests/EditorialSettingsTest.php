@@ -12,6 +12,18 @@ use SiteBuilder\Filament\Tests\Fixtures\EditorUiTestCase;
 
 class EditorialSettingsTest extends EditorUiTestCase
 {
+    public function test_page_editor_registers_its_server_owned_schemas_for_subsequent_requests(): void
+    {
+        $page = $this->page('schema-discovery');
+        $editor = Livewire::test(PageEditor::class, ['record' => $page->id]);
+        foreach (['sectionForm', 'settingsForm', 'designForm', 'discoveryForm'] as $schema) {
+            $this->assertContains($schema, $editor->get('discoveredSchemaNames'));
+        }
+        $editor->set('settingsData.meta_title', 'Registered settings')->call('saveSettings')->assertSet('state', 'saved');
+        $editor->set('discoveryData.summary', 'Registered discovery')->call('saveDiscoverySettings')->assertSet('state', 'saved');
+        $this->assertSame('Registered settings', data_get($page->fresh()->draftView()->seo, 'en.meta_title'));
+    }
+
     public function test_localized_settings_links_open_the_field_and_changes_travel_with_the_publication(): void
     {
         $page = $this->page('launch');

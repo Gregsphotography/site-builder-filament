@@ -54,7 +54,7 @@ trait DiscoversDraft
             return;
         }
         $values = DiscoveryMetadata::values($this->document(), $this->locale);
-        $this->cacheSchema('discoveryForm', $this->discoveryForm(Schema::make($this)));
+        $this->cacheSchema('discoveryForm');
         $this->discoveryForm->fill(['summary' => '', 'image' => null, 'alt' => '', 'tags' => [], 'date' => null, 'listable' => true, 'searchable' => true, ...$values]);
         $this->discoveryBaseline = $this->discoveryData;
     }

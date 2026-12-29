@@ -173,7 +173,7 @@ trait SitePartDesigns
     private function fillDesign(bool $resetChoice = false): void
     {
         $description = $this->designDescription();
-        $this->cacheSchema('designForm', $this->designForm(Schema::make($this)));
+        $this->cacheSchema('designForm');
         $this->designForm->fill($description['available'] && $description['diagnostics'] === [] ? $description['explicit'] : []);
         $this->designBaseline = $this->designData;
         $theme = DesignData::payload($this->document()->extensions)?->theme ?? null;

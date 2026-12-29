@@ -751,7 +751,7 @@ final class SitePartEditor extends ResourcePage
     private function fillSettings(): void
     {
         $part = $this->part();
-        $this->cacheSchema('settingsForm', $this->settingsForm(Schema::make($this)));
+        $this->cacheSchema('settingsForm');
         $overlay = $this->kind === 'overlay' ? OverlaySettings::values($this->document(), $this->locale) : [];
         $this->settingsForm->fill(['name' => $part->name, 'description' => $part->description, ...($overlay === [] ? [] : ['overlay_title' => $overlay['title'], 'presentation' => $overlay['presentation'], 'size' => $overlay['size']])]);
         $this->settingsBaseline = $this->settingsData;

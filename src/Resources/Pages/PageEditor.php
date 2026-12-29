@@ -676,7 +676,7 @@ final class PageEditor extends ResourcePage
     private function fillSettings(Page $page): void
     {
         $page = $page->draftView();
-        $this->cacheSchema('settingsForm', $this->settingsForm(Schema::make($this)));
+        $this->cacheSchema('settingsForm');
         $this->settingsForm->fill(['title' => $page->title, 'type' => $page->type, 'layout' => $page->layout,
             'slug' => $page->slugs->firstWhere('locale', $this->locale)?->slug,
             'meta_title' => data_get($page->seo, $this->locale.'.meta_title'), 'meta_description' => data_get($page->seo, $this->locale.'.meta_description'),
